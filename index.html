@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FocusFlow" />
+  <meta name="theme-color" content="#090a0f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>FocusFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=17" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- TELA DE BLOQUEIO OBRIGATÓRIO (SUPABASE AUTH GATE) -->
+  <div id="authGateScreen" class="auth-gate-screen">
+    <div class="auth-gate-card">
+      <div class="auth-gate-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </div>
+      <span class="auth-gate-badge">ACESSO PRIVADO</span>
+      <h2>FocusFlow</h2>
+      <p class="auth-gate-desc">
+        Faça login com sua conta para carregar e sincronizar suas tarefas pessoais e do trabalho na nuvem.
+      </p>
+      <form id="gateAuthForm">
+        <label class="field-label" style="text-align:left; margin-bottom: 12px;">
+          <span>E-mail</span>
+          <input type="email" id="gateEmailInput" required autocomplete="email" placeholder="seu@email.com" />
+        </label>
+        <label class="field-label" style="text-align:left; margin-bottom: 16px;">
+          <span>Senha</span>
+          <input type="password" id="gatePasswordInput" required minlength="6" autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <button type="submit" class="btn-primary" id="btnGateSignIn" style="width:100%; padding: 11px;">
+          Entrar no FocusFlow
+        </button>
+      </form>
+      <p id="gateStatusMsg" class="auth-gate-status">Verificando sessão...</p>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="privateAppShell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <div>
+            <h1>FocusFlow</h1>
+            <p class="subtitle" id="currentDateLabel">Quarta, 25 de Nov</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <!-- Context Switcher: Completely isolates Personal vs Work -->
+          <div class="context-switcher" role="tablist" aria-label="Alternar Contexto">
+            <button type="button" id="btnCtxPersonal" class="ctx-btn active">Pessoal</button>
+            <button type="button" id="btnCtxWork" class="ctx-btn">
+              <span>Trabalho</span>
+              <span class="ctx-badge" id="workNavBadge">0</span>
+            </button>
+          </div>
+
+          <button id="btnUnstuck" class="btn-sortear" title="Sortear tarefa para fazer por 2 minutos">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+              <path d="M16 8h.01"></path>
+              <path d="M12 12h.01"></path>
+              <path d="M8 16h.01"></path>
+              <path d="M8 8h.01"></path>
+              <path d="M16 16h.01"></path>
+            </svg>
+            <span class="hide-xs-text">Sortear</span>
+          </button>
+          <button id="btnCloudAccount" class="cloud-status-btn" title="Conta & Sincronização na Nuvem (Supabase)">
+            <span class="cloud-dot" id="cloudDot"></span>
+            <span class="hide-xs-text" id="cloudStatusText">Nuvem</span>
+          </button>
+          <button id="btnWifiModal" class="btn-icon" title="Resumo em Texto & Opções">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
+              <path d="M12 18h.01"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Workspace -->
+    <main class="workspace" id="workspace">
+      
+      <!-- SECTION 1: HOJE -->
+      <section class="board-col active-col" data-col="today" id="col-today">
+        <div class="col-header">
+          <div>
+            <h2>Hoje</h2>
+            <p class="col-desc">Progresso completo do dia (hábitos + tarefas)</p>
+          </div>
+          <span class="col-badge" id="dailiesProgressText">0/0</span>
+        </div>
+
+        <div class="dailies-progress-bar" style="margin: 0 0 4px;">
+          <div class="dailies-progress-fill" id="dailiesProgressFill" style="width: 0%"></div>
+        </div>
+
+        <!-- Daily Habits Widget -->
+        <div class="dailies-box" id="dailiesBox">
+          <div class="dailies-header" id="dailiesToggleHeader">
+            <div class="dailies-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              <span>Rotina & Hábitos Diários</span>
+            </div>
+            <div class="dailies-actions">
+              <button class="btn-mini" id="btnAddDaily" title="Adicionar hábito diário">+ Hábito</button>
+              <span class="chevron" id="dailiesChevron">▾</span>
+            </div>
+          </div>
+          <div class="dailies-list" id="dailiesList" style="margin-top: 12px;"></div>
+        </div>
+
+        <!-- Today's Punctual Tasks -->
+        <div class="section-divider">
+          <span>Tarefas de Hoje</span>
+        </div>
+        <div class="cards-list" id="list-today"></div>
+      </section>
+
+      <!-- SECTION 2: BACKLOG -->
+      <section class="board-col" data-col="next" id="col-next">
+        <div class="col-header">
+          <div>
+            <h2>Backlog</h2>
+            <p class="col-desc">Tarefas prontas para puxar quando quiser</p>
+          </div>
+          <span class="col-badge" id="badge-next">0</span>
+        </div>
+        <div class="cards-list" id="list-next"></div>
+      </section>
+
+      <!-- SECTION 3: AGENDADAS -->
+      <section class="board-col" data-col="scheduled" id="col-scheduled">
+        <div class="col-header">
+          <div>
+            <h2>Agendadas</h2>
+            <p class="col-desc">Compromissos com data específica. Entram automaticamente em Hoje na data certa</p>
+          </div>
+          <span class="col-badge" id="badge-scheduled">0</span>
+        </div>
+        <div class="cards-list" id="list-scheduled"></div>
+      </section>
+
+      <!-- SECTION 4: INCUBADORA -->
+      <section class="board-col" data-col="ideas" id="col-ideas">
+        <div class="col-header">
+          <div>
+            <h2>Incubadora</h2>
+            <p class="col-desc">Ideias de projetos, estudos e planos futuros sem pressão imediata</p>
+          </div>
+          <span class="col-badge" id="badge-ideas">0</span>
+        </div>
+        <div class="cards-list" id="list-ideas"></div>
+      </section>
+
+      <!-- SECTION 5: CONCLUÍDAS (PESSOAL) -->
+      <section class="board-col" data-col="done" id="col-done">
+        <div class="col-header">
+          <div>
+            <h2>Concluídas</h2>
+            <p class="col-desc">Histórico de tarefas finalizadas</p>
+          </div>
+          <span class="col-badge" id="badge-done">0</span>
+        </div>
+        <div class="cards-list" id="list-done"></div>
+      </section>
+
+      <!-- ISOLATED WORKSPACE: TRABALHO & DAILY STANDUP -->
+      <section class="board-col work-isolated-col" data-col="work" id="col-work">
+        <div class="col-header work-header-banner">
+          <div>
+            <span class="work-context-pill">AMBIENTE CORPORATIVO ISOLADO</span>
+            <h2>Trabalho & Daily</h2>
+            <p class="col-desc">Rastreamento de inserção e resolução para o seu relato diário</p>
+          </div>
+        </div>
+
+        <!-- Daily Standup Cheat-Sheet Box -->
+        <div class="daily-standup-card">
+          <div class="standup-header">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Resumo Rápido para a Daily</span>
+          </div>
+          <div class="standup-grid">
+            <div class="standup-col">
+              <span class="standup-col-title yesterday-title" id="standupYesterdayLabel">Resolvidas no Dia Anterior</span>
+              <ul class="standup-list" id="standupYesterdayList"></ul>
+            </div>
+            <div class="standup-col">
+              <span class="standup-col-title today-title">Pretendo Resolver Hoje</span>
+              <ul class="standup-list" id="standupTodayList"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Work Tasks (To Resolve Today) -->
+        <div class="section-divider work-divider">
+          <span>Em Aberto (Pretendo Resolver Hoje)</span>
+          <span class="col-badge" id="badge-work-open">0</span>
+        </div>
+        <div class="cards-list" id="list-work-open" style="padding-bottom: 12px;"></div>
+
+        <!-- Resolved Work Tasks History (With Created Date & Resolved Date) -->
+        <div class="section-divider work-divider">
+          <span>Histórico de Resolvidas</span>
+          <span class="col-badge" id="badge-work-resolved">0</span>
+        </div>
+        <div class="cards-list" id="list-work-resolved"></div>
+      </section>
+
+    </main>
+
+    <!-- Floating Action Button -->
+    <button type="button" id="btnFabAdd" class="fab-add" title="Nova tarefa">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span class="fab-label" id="fabAddLabel">Nova em Hoje</span>
+    </button>
+
+    <!-- Bottom Navigation Bar (5 Tabs: Hoje, Backlog, Agendadas, Incubadora, Concluídas) -->
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-tab active" data-target="today">
+        <svg class="nav-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <circle cx="12" cy="12" r="6"></circle>
+          <circle cx="12" cy="12" r="2"></circle>
+        </svg>
+        <span class="nav-label">Hoje</span>
+        <span class="nav-count" id="nav-count-today">0</span>
+      </button>
+
+      <button class="nav-tab" data-target="next">
+        <svg class="nav-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"></line>
+          <line x1="8" y1="12" x2="21" y2="12"></line>
+          <line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line>
+          <line x1="3" y1="12" x2="3.01" y2="12"></line>
+          <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        <span class="nav-label">Backlog</span>
+        <span class="nav-count" id="nav-count-next">0</span>
+      </button>
+
+      <button class="nav-tab" data-target="scheduled">
+        <svg class="nav-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span class="nav-label">Agendadas</span>
+        <span class="nav-count" id="nav-count-scheduled">0</span>
+      </button>
+
+      <button class="nav-tab" data-target="ideas">
+        <svg class="nav-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path>
+          <path d="M9 18h6"></path>
+          <path d="M10 22h4"></path>
+        </svg>
+        <span class="nav-label">Incubadora</span>
+        <span class="nav-count" id="nav-count-ideas">0</span>
+      </button>
+
+      <button class="nav-tab" data-target="done">
+        <svg class="nav-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+          <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+        <span class="nav-label">Concluídas</span>
+        <span class="nav-count" id="nav-count-done">0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: EDIT / CREATE TASK -->
+  <div class="modal-backdrop hidden" id="taskModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="taskModalTitle">Editar Tarefa</h3>
+        <button class="btn-close" id="btnCloseTaskModal" aria-label="Fechar">✕</button>
+      </div>
+      <form id="taskEditForm" class="modal-body">
+        <input type="hidden" id="editTaskId" />
+
+        <label class="field-label">
+          <span>Tarefa</span>
+          <input type="text" id="editTaskTitle" required placeholder="Ex: Agendar radiografia" />
+        </label>
+
+        <div class="field-grid">
+          <label class="field-label">
+            <span>Lista / Coluna</span>
+            <select id="editTaskCol">
+              <option value="today">Hoje</option>
+              <option value="next">Backlog</option>
+              <option value="scheduled">Agendadas</option>
+              <option value="ideas">Incubadora</option>
+              <option value="daily">Hábito Diário</option>
+            </select>
+          </label>
+
+          <label class="field-label">
+            <span>Nível de Energia</span>
+            <select id="editTaskEnergy">
+              <option value="quick">Rápida (&lt; 5 min)</option>
+              <option value="low">Baixa Energia</option>
+              <option value="medium">Energia Média</option>
+              <option value="high">Foco Alto</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field-grid">
+          <label class="field-label">
+            <span>Repetições no Dia</span>
+            <select id="editTaskTargetCount">
+              <option value="1">1x ao dia</option>
+              <option value="2">2x ao dia</option>
+              <option value="3">3x ao dia</option>
+              <option value="4">4x ao dia</option>
+              <option value="5">5x ao dia</option>
+              <option value="6">6x ao dia</option>
+            </select>
+          </label>
+
+          <label class="field-label hidden" id="dueDateFieldWrap">
+            <span>Data do Agendamento</span>
+            <input type="date" id="editTaskDueDate" />
+          </label>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="editTaskHighlight" />
+          <span>Definir como <strong>Destaque Principal do Dia</strong></span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" id="btnDeleteTask" class="btn-danger">Excluir</button>
+          <div class="footer-right">
+            <button type="button" id="btnCancelTaskModal" class="btn-secondary">Cancelar</button>
+            <button type="submit" class="btn-primary">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SORTEAR (2-MINUTE ANTI-PROCRASTINATION LAUNCHER) -->
+  <div class="modal-backdrop hidden" id="unstuckModal">
+    <div class="modal-card unstuck-card">
+      <div class="modal-header">
+        <h3>Sortear Tarefa (Regra dos 2 Minutos)</h3>
+        <button class="btn-close" id="btnCloseUnstuckModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body unstuck-body">
+        <p class="unstuck-intro">
+          A inércia desaparece após <strong>120 segundos em movimento</strong>. Foque apenas neste primeiro passo agora:
+        </p>
+
+        <div class="unstuck-spotlight" id="unstuckSpotlight">
+          <span class="unstuck-tag" id="unstuckTaskMeta">Ação Imediata</span>
+          <h4 id="unstuckTaskTitle">Carregando...</h4>
+        </div>
+
+        <div class="timer-display" id="timerDisplay">02:00</div>
+
+        <div class="unstuck-controls">
+          <button class="btn-timer-start" id="btnStartTimer">Iniciar 2 Minutos</button>
+          <button class="btn-unstuck-next" id="btnShuffleUnstuck">Sortear Outra</button>
+          <button class="btn-unstuck-done" id="btnCompleteUnstuck">Concluir Tarefa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: WI-FI MOBILE ACCESS & EXPORT -->
+  <div class="modal-backdrop hidden" id="wifiModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Acesso Mobile (Wi-Fi) & Exportação</h3>
+        <button class="btn-close" id="btnCloseWifiModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="wifi-box">
+          <p class="wifi-label">Endereço na sua rede local Wi-Fi:</p>
+          <div class="wifi-url-list" id="wifiUrlList"></div>
+          <p class="wifi-hint">No navegador do celular, use <strong>"Adicionar à Tela Inicial"</strong> para abrir como aplicativo em tela cheia.</p>
+        </div>
+
+        <div class="telegram-export-box">
+          <div class="export-header">
+            <strong>Resumo em Texto</strong>
+            <button class="btn-mini-primary" id="btnCopyTelegram">Copiar</button>
+          </div>
+          <textarea id="telegramExportText" readonly rows="8"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: WORK TASK CREATE / EDIT (SIMPLIFIED & ISOLATED) -->
+  <div class="modal-backdrop hidden" id="workTaskModal">
+    <div class="modal-card work-modal-card">
+      <div class="modal-header">
+        <h3 id="workModalTitle">Nova Tarefa do Trabalho</h3>
+        <button class="btn-close" id="btnCloseWorkModal" aria-label="Fechar">✕</button>
+      </div>
+      <form id="workTaskForm" class="modal-body">
+        <input type="hidden" id="editWorkId" />
+
+        <label class="field-label">
+          <span>Tarefa / Demanda do Trabalho</span>
+          <input type="text" id="editWorkTitle" required placeholder="Ex: Ajustar query do relatório financeiro" />
+        </label>
+
+        <div class="field-grid">
+          <label class="field-label">
+            <span>Dia em que inseri</span>
+            <input type="date" id="editWorkCreatedAt" required />
+          </label>
+
+          <label class="field-label">
+            <span>Dia em que resolvi (opcional)</span>
+            <input type="date" id="editWorkResolvedAt" />
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnDeleteWorkTask" class="btn-danger">Excluir</button>
+          <div class="footer-right">
+            <button type="button" id="btnCancelWorkModal" class="btn-secondary">Cancelar</button>
+            <button type="submit" class="btn-primary btn-work-primary">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: CONTA SUPABASE & SINCRONIZAÇÃO -->
+  <div class="modal-backdrop hidden" id="cloudAccountModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Sincronização na Nuvem (Supabase)</h3>
+        <button class="btn-close" id="btnCloseCloudModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="wifi-box" style="margin-bottom: 14px;">
+          <p class="wifi-label">Conectado com proteção RLS como:</p>
+          <p id="cloudUserEmail" style="font-weight: 700; color: #fff; font-size: 0.95rem; margin-top: 4px;">—</p>
+          <p class="wifi-hint" style="margin-top: 8px;">
+            Todas as suas alterações em tarefas pessoais, hábitos e Daily do trabalho são sincronizadas automaticamente na sua conta privada do Supabase.
+          </p>
+        </div>
+        <div class="modal-footer" style="padding-top: 8px;">
+          <button type="button" id="btnForceCloudPull" class="btn-secondary">⬇ Recarregar da Nuvem</button>
+          <div class="footer-right">
+            <button type="button" id="btnSignOutCloud" class="btn-danger">Sair da Conta</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=17"></script>
+</body>
+</html>
